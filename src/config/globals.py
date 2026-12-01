@@ -1,6 +1,6 @@
 import aiohttp
 
-APP_VERSION = '1.10.1'
+APP_VERSION = '1.10.2'
 
 BASE_URL = 'https://api.service-kp.com/v1'
 OAUTH_URL = 'https://api.service-kp.com/oauth2/device'
