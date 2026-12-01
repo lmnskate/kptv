@@ -1053,8 +1053,14 @@ function cleanAudioLabel(label, lang, fallback) {
   return value;
 }
 
-function rawSubtitleLabel(label, lang, fallback) {
-  var value = String(label || '').trim();
+function cleanSubtitleLabel(label, lang, fallback) {
+  var value = String(label || '')
+    .replace(/\s*[\(\[]\s*(?:#|№)?\s*\d+\s*[\)\]]\s*$/, '')
+    .replace(/\s*(?:#|№)\s*\d+\s*$/, '')
+    .replace(/\s*(?:sub|subs|subtitle|субтитры)\s*(?:#|№)?\s*\d+\s*$/i, '')
+    .replace(/\s*[-_—:]\s*\d+\s*$/, '')
+    .replace(/\s+\d+\s*$/, '')
+    .trim();
   if (!value) return lang ? langName(lang) : fallback;
   if (/^[a-z]{2,3}$/i.test(value)) return langName(value);
   return value;
@@ -1064,7 +1070,7 @@ function numberDuplicateSubtitles(opts) {
   var totals = {};
   var seen = {};
   opts.forEach(function (o) {
-    if (o.kind !== 'off' && !/\s*(?:#|№)\s*\d+\s*$/.test(o.label)) totals[o.label] = (totals[o.label] || 0) + 1;
+    if (o.kind !== 'off') totals[o.label] = (totals[o.label] || 0) + 1;
   });
   opts.forEach(function (o) {
     if (o.kind === 'off' || totals[o.label] < 2) return;
@@ -1080,9 +1086,7 @@ function subtitleOptions() {
     var list = state.hls.subtitleTracks || [];
     for (i = 0; i < list.length; i++) {
       lang = list[i].lang || null;
-      label = list[i].name
-        ? rawSubtitleLabel(list[i].name, lang, 'Субтитры')
-        : 'Субтитры ' + (i + 1);
+      label = cleanSubtitleLabel(list[i].name, lang, 'Субтитры');
       opts.push({ key: 'embedded:' + i, kind: 'embedded', index: i, label: label, lang: lang });
     }
   } else {
@@ -1090,9 +1094,7 @@ function subtitleOptions() {
     Array.prototype.forEach.call(playerVideo().textTracks, function (t) {
       if (t.kind !== 'subtitles' && t.kind !== 'captions') return;
       lang = t.language || null;
-      label = t.label || t.language
-        ? rawSubtitleLabel(t.label || t.language, lang, 'Субтитры')
-        : 'Субтитры ' + (embeddedIndex + 1);
+      label = cleanSubtitleLabel(t.label || t.language, lang, 'Субтитры');
       opts.push({
         key: 'embedded:' + embeddedIndex,
         kind: 'embedded',
@@ -1105,9 +1107,7 @@ function subtitleOptions() {
   }
   (state.playInfo.subtitles || []).forEach(function (s, ix) {
     lang = s.lang || null;
-    label = s.label
-      ? rawSubtitleLabel(s.label, lang, 'Субтитры')
-      : 'Субтитры ' + (ix + 1);
+    label = cleanSubtitleLabel(s.label, lang, 'Субтитры');
     opts.push({ key: 'external:' + ix, kind: 'external', index: ix, label: label, lang: lang });
   });
   numberDuplicateSubtitles(opts);
