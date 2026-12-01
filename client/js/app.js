@@ -98,7 +98,7 @@ var state = {
   qualityH: null,
   progressTimer: null,
   playRestart: false,
-  subs: 'Выкл',
+  subs: 'off',
   popup: null,
   popupIdx: 0,
   modal: null,
@@ -813,7 +813,7 @@ function applyQualityPref(hls) {
 
 var TRANSPORT_MOVIE = [['rew', '10'], ['play', ''], ['fwd', '10']];
 var TRANSPORT_SERIAL = [['prev', ''], ['rew', '10'], ['play', ''], ['fwd', '10'], ['next', '']];
-var SIDE_CONTROLS = ['subs', 'audio', 'quality'];
+var SIDE_CONTROLS = [['subs', 'Субтитры'], ['audio', 'Аудио'], ['quality', 'Качество']];
 
 function makePbtn(id, label) {
   var b = el('button', 'pbtn focusable pbtn-' + id);
@@ -838,7 +838,7 @@ function buildPlayer() {
   controls.forEach(function (pair) { transport.appendChild(makePbtn(pair[0], pair[1])); });
   bar.appendChild(transport);
   var side = el('div', 'pbtn-side');
-  SIDE_CONTROLS.forEach(function (id) { side.appendChild(makePbtn(id)); });
+  SIDE_CONTROLS.forEach(function (pair) { side.appendChild(makePbtn(pair[0], pair[1])); });
   bar.appendChild(side);
   ROWS.player = [
     [document.getElementById('pp-track')],
@@ -1040,28 +1040,45 @@ function saveTrackPref(kind, value) {
   catch (e) {}
 }
 
+function cleanTrackLabel(label, lang, fallback) {
+  var value = String(label || '')
+    .replace(/\s+(?:#|№)\d+\s*$/, '')
+    .trim();
+  if (!value) return lang ? langName(lang) : fallback;
+  if (/^[a-z]{2,3}$/i.test(value)) return langName(value);
+  return value;
+}
+
 function subtitleOptions() {
-  var opts = [{ kind: 'off', label: 'Выкл', lang: null }];
-  var seen = { 'Выкл': true };
+  var opts = [{ key: 'off', kind: 'off', label: 'Выкл', lang: null }];
   var i, label, lang;
   if (state.hls) {
     var list = state.hls.subtitleTracks || [];
     for (i = 0; i < list.length; i++) {
-      label = list[i].name || ('Субтитры ' + (i + 1));
       lang = list[i].lang || null;
-      if (!seen[label]) { opts.push({ kind: 'embedded', index: i, label: label, lang: lang }); seen[label] = true; }
+      label = cleanTrackLabel(list[i].name, lang, 'Субтитры');
+      opts.push({ key: 'embedded:' + i, kind: 'embedded', index: i, label: label, lang: lang });
     }
   } else {
+    var embeddedIndex = 0;
     Array.prototype.forEach.call(playerVideo().textTracks, function (t) {
       if (t.kind !== 'subtitles' && t.kind !== 'captions') return;
-      label = t.label || t.language;
       lang = t.language || null;
-      if (label && !seen[label]) { opts.push({ kind: 'embedded', index: 0, label: label, lang: lang }); seen[label] = true; }
+      label = cleanTrackLabel(t.label || t.language, lang, 'Субтитры');
+      opts.push({
+        key: 'embedded:' + embeddedIndex,
+        kind: 'embedded',
+        index: embeddedIndex,
+        label: label,
+        lang: lang,
+      });
+      embeddedIndex++;
     });
   }
   (state.playInfo.subtitles || []).forEach(function (s, ix) {
-    label = seen[s.label] ? s.label + ' (файл)' : s.label;
-    if (!seen[label]) { opts.push({ kind: 'external', index: ix, label: label, lang: s.lang || null }); seen[label] = true; }
+    lang = s.lang || null;
+    label = cleanTrackLabel(s.label, lang, 'Субтитры');
+    opts.push({ key: 'external:' + ix, kind: 'external', index: ix, label: label, lang: lang });
   });
   return opts;
 }
@@ -1125,45 +1142,51 @@ function cueHtml(text) {
   return t.replace(/&lt;(\/?)(i|b|u)&gt;/gi, '<$1$2>');
 }
 
-function embeddedSubTrack(label) {
-  var found = null;
+function embeddedSubTrack(choice) {
+  var tracks = [];
   Array.prototype.forEach.call(playerVideo().textTracks, function (t) {
-    if (t.kind !== 'subtitles' && t.kind !== 'captions') return;
-    if (t.label === label) found = t;
+    if (t.kind === 'subtitles' || t.kind === 'captions') tracks.push(t);
   });
-  return found;
+  return tracks[choice && choice.kind === 'embedded' ? choice.index : -1] || null;
 }
 
-function applySubChoice(value) {
-  state.subs = value;
+function subtitleChoice(key) {
   var choice = null;
-  subtitleOptions().forEach(function (o) { if (o.label === value) choice = o; });
+  subtitleOptions().forEach(function (o) {
+    if (o.key === key || o.label === key) choice = o;
+  });
+  return choice;
+}
+
+function applySubChoice(key) {
+  var choice = subtitleChoice(key) || { key: 'off', kind: 'off', label: 'Выкл' };
+  state.subs = choice.key;
   var video = playerVideo();
   if (state.hls) {
-    state.hls.subtitleTrack = (choice && choice.kind === 'embedded') ? choice.index : -1;
+    state.hls.subtitleTrack = choice.kind === 'embedded' ? choice.index : -1;
     state.hls.subtitleDisplay = false;
   } else {
+    var embeddedIndex = 0;
     Array.prototype.forEach.call(video.textTracks, function (t) {
       if (t.kind !== 'subtitles' && t.kind !== 'captions') return;
-      t.mode = (choice && choice.kind === 'embedded' && t.label === value) ? 'hidden' : 'disabled';
+      t.mode = choice.kind === 'embedded' && embeddedIndex === choice.index ? 'hidden' : 'disabled';
+      embeddedIndex++;
     });
   }
-  if (choice && choice.kind === 'external') {
+  if (choice.kind === 'external') {
     loadSubCues(state.playInfo.subtitles[choice.index].url);
   } else {
     subCuesReq++;
     state.subCues = null;
   }
-  saveTrackPref('subs', value);
+  saveTrackPref('subs', choice.key);
   subsTick();
+  return choice;
 }
 
 function collectSubLines(video) {
-  var label = state.subs;
-  if (!label || label === 'Выкл') return [];
-  var choice = null;
-  subtitleOptions().forEach(function (o) { if (o.label === label) choice = o; });
-  if (!choice) return [];
+  var choice = subtitleChoice(state.subs);
+  if (!choice || choice.kind === 'off') return [];
   var res = [];
   var i, j;
   if (choice.kind === 'external') {
@@ -1176,7 +1199,7 @@ function collectSubLines(video) {
     }
     return res;
   }
-  var track = embeddedSubTrack(label);
+  var track = embeddedSubTrack(choice);
   var active = track ? track.activeCues : null;
   if (active) {
     for (i = 0; i < active.length; i++) {
@@ -1220,15 +1243,17 @@ function restoreTracks() {
   var audio = trackPref('audio');
   if (audio && state.hls && state.hls.audioTracks) {
     for (var i = 0; i < state.hls.audioTracks.length; i++) {
-      if ((state.hls.audioTracks[i].name || '') === audio) { state.hls.audioTrack = i; break; }
+      var tr = state.hls.audioTracks[i];
+      var label = cleanTrackLabel(tr.name, tr.lang, 'Аудиодорожка');
+      if (label === audio || tr.name === audio) { state.hls.audioTrack = i; break; }
     }
   }
   var subs = trackPref('subs');
   if (!subs) return;
-  var known = false;
-  subtitleOptions().forEach(function (o) { if (o.label === subs) known = true; });
-  if (known) applySubChoice(subs);
-  else state.subs = 'Выкл';
+  if (subs === 'Выкл') subs = 'off';
+  var choice = subtitleChoice(subs);
+  if (choice) applySubChoice(choice.key);
+  else state.subs = 'off';
 }
 
 function restoreOnMeta(video) {
@@ -1308,8 +1333,13 @@ function popupConfig(kind) {
     var langs = opts.map(function (o) { return o.lang; });
     var seqS = groupOrder(langs);
     var items = seqS.map(function (oi) { return opts[oi].label; });
+    var keys = seqS.map(function (oi) { return opts[oi].key; });
+    var currentIdx = 0;
+    seqS.forEach(function (oi, i) {
+      if (opts[oi].key === state.subs) currentIdx = i;
+    });
     return {
-      title: 'Субтитры', items: items, origs: seqS, current: state.subs,
+      title: 'Субтитры', items: items, keys: keys, origs: seqS, currentIdx: currentIdx,
       rows: groupRows(items, seqS.map(function (oi) { return langs[oi]; }))
     };
   }
@@ -1318,13 +1348,9 @@ function popupConfig(kind) {
     if (!tracks.length) return { title: 'Аудиодорожка', items: ['По умолчанию'], origs: [0], current: 'По умолчанию' };
     var langsA = tracks.map(function (tr) { return tr.lang || null; });
     var seqA = groupOrder(langsA);
-    var counters = {};
     var names = seqA.map(function (oi) {
       var tr = tracks[oi];
-      if (tr.name) return tr.name;
-      var g = langsA[oi] ? langName(langsA[oi]) : '';
-      counters[g] = (counters[g] || 0) + 1;
-      return 'Дорожка ' + counters[g];
+      return cleanTrackLabel(tr.name, tr.lang, 'Аудиодорожка');
     });
     var curIdx = seqA.indexOf(state.hls.audioTrack);
     if (curIdx < 0) curIdx = 0;
@@ -1379,8 +1405,8 @@ function selectPopup(i) {
   var cfg = popupConfig(kind);
   var value = cfg.items[i];
   if (kind === 'subs') {
-    applySubChoice(value);
-    toast('Субтитры: ' + value);
+    var subChoice = applySubChoice(cfg.keys[i]);
+    toast('Субтитры: ' + subChoice.label);
   } else if (kind === 'audio') {
     if (state.hls && state.hls.audioTracks && state.hls.audioTracks.length) {
       state.hls.audioTrack = cfg.origs ? cfg.origs[i] : i;
@@ -1527,7 +1553,7 @@ async function openPlayer(id, sIdx, eIdx, restart) {
   var hlsPromise = ensureHls();
   state.playInfo = info;
   state.playRestart = !!restart;
-  state.subs = 'Выкл';
+  state.subs = 'off';
   await hlsPromise;
 
   startPlayback(info);
