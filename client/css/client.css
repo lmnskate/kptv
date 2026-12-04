@@ -40,7 +40,7 @@ html, body {
   transform: scale(1.07);
   box-shadow: 0 0 0 3px #fff, 0 12px 32px rgba(0,0,0,.55);
   z-index: 5;
-  border-radius: 14px;
+  border-radius: 26px;
 }
 
 .btn.focused {
@@ -216,7 +216,7 @@ html, body {
 
 /* ---------- Карточки ---------- */
 
-.card { cursor: pointer; flex: 0 0 auto; padding: 6px 6px 12px; margin: -6px; }
+.card { cursor: pointer; flex: 0 0 auto; padding: 12px 12px 18px; margin: -12px; }
 
 .poster-art {
   width: 220px; height: 320px;
@@ -545,9 +545,10 @@ html, body {
   background: rgba(0,0,0,.5);
   border: 3px solid rgba(255,255,255,.9);
   display: flex; align-items: center; justify-content: center;
-  padding-left: 6px;
+  padding-left: 3px;
   z-index: 5;
 }
+#player-paused svg { width: 52px; height: 52px; }
 
 #player-overlay {
   position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 10;
@@ -605,6 +606,7 @@ html, body {
   padding: 0 24px; justify-content: center;
   border-radius: 999px;
 }
+.pbtn-side .pbtn svg { width: 28px; height: 28px; }
 
 .pbtn {
   font: inherit;
@@ -619,7 +621,7 @@ html, body {
   display: inline-flex; align-items: center; gap: 12px;
   transition: background .15s;
 }
-.pbtn svg { width: 26px; height: 26px; fill: currentColor; flex: none; }
+.pbtn svg { width: 30px; height: 30px; fill: currentColor; flex: none; }
 .pbtn-label { font-size: 17px; font-weight: 700; }
 .pbtn.dim { opacity: .35; }
 
@@ -628,7 +630,8 @@ html, body {
   padding: 0; justify-content: center;
   border-radius: 50%;
 }
-.pbtn-play svg { width: 38px; height: 38px; }
+.pbtn-play svg { width: 44px; height: 44px; }
+.pi svg { display: block; }
 
 .pbtn.focused {
   background: var(--accent); color: #fff;
@@ -745,7 +748,8 @@ html, body {
   padding: 0 72px 240px 72px;
 }
 
-.grid .card { width: 288px; }
+.grid .card { width: 300px; }
+.grid .card.genre-card { width: 276px; }
 .grid .poster-art { width: 276px; height: 414px; }
 .grid .col-art { width: 276px; height: 160px; padding: 18px 20px; border-radius: 14px; }
 .grid .col-name { font-size: 24px; }
@@ -885,7 +889,7 @@ html, body {
 .tabs, #player-controls, .pbtn-transport, .pbtn-side, .pbtn, .modal-item,
 .query-bar, .kb, .kb-row, .set-profile { gap: 0; }
 #topnav > * + *:not(.nav-list) { margin-top: 6px; }
-.track > * + * { margin-left: 26px; }
+.track > * + * { margin-left: 20px; }
 .meta > * + * { margin-left: 18px; }
 .hero-btns > * + * { margin-left: 16px; }
 .detail-main > * + * { margin-left: 48px; }
