@@ -2678,7 +2678,7 @@ function loadBookmarksPage() {
       var grid = $('#bookmarks-content .grid');
       if (!grid) return;
       Array.prototype.forEach.call(
-        grid.querySelectorAll('.skel-card, .card-sub'),
+        grid.querySelectorAll('.skel-card, .grid > .card-sub'),
         function (node) { node.remove(); }
       );
       var items = (res.items || []).map(adaptCard);
