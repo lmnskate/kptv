@@ -208,6 +208,7 @@ def playable_info(
         proxy.remember_url(track['url'])
         subtitles.append({
             'lang': track.get('lang'),
+            'forced': bool(track.get('forced')),
             'label': f"{(track.get('lang') or '').upper()} #{index:02d}".strip(),
             'url': proxy.make_subtitle_url(track['url']),
         })

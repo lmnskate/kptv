@@ -242,7 +242,19 @@ class TestPlayableInfo:
         assert info['url'] == 'https://cdn.test/v.m3u8'
         assert info['thumbnail'] == 'https://cdn.test/thumb.jpg'
         assert [s['label'] for s in info['subtitles']] == ['RUS #01', 'ENG #02']
+        assert [s['forced'] for s in info['subtitles']] == [False, False]
         assert all('/api/v1/subtitle?url=' in s['url'] for s in info['subtitles'])
+
+    def test_subtitle_forced_flag_passed_through(self, device_settings):
+        playable = {
+            'files': [file_entry('1080p', hls4='u')],
+            'subtitles': [
+                {'lang': 'rus', 'forced': True, 'url': 'https://subs.test/f.srt'},
+                {'lang': 'eng', 'url': 'https://subs.test/2.srt'},
+            ],
+        }
+        info = vm.playable_info(kp_item(10), playable)
+        assert [s['forced'] for s in info['subtitles']] == [True, False]
 
     def test_subtitle_domains_registered_in_allowlist(self, fresh_db, device_settings):
         playable = {
